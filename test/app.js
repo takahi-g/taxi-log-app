@@ -1160,7 +1160,30 @@ async function saveBackupFile() {
         const blob = new Blob([b], { type: 'text/plain;charset=utf-8' });
         const sizeKB = Math.max(1, Math.round(blob.size / 1024));
 
-        // 端末のダウンロードフォルダ（iPhoneは「ファイル」のダウンロード）へ直接保存
+        // iOS / iPadOS 判定（iPhoneでは共有メニューから「“ファイル”に保存」するのが最短）
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        if (isIOS) {
+            try {
+                const file = new File([blob], fileName, { type: 'text/plain' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'TAXI Log Pro バックアップ'
+                    });
+                    return;
+                }
+            } catch (shareErr) {
+                // ユーザーが共有メニューをキャンセルした場合は終了
+                if (shareErr && shareErr.name === 'AbortError') {
+                    return;
+                }
+                console.warn('iOS Web Share API failed, falling back to download:', shareErr);
+            }
+        }
+
+        // Android / PC では端末のダウンロードフォルダへ直接保存
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1386,7 +1409,7 @@ function confirmUpdateViewed() {
 }
 
 const APP_VERSION_INFO = {
-    test: "12/01 11:04", // テスト用の日付時間
+    test: "12/01 11:15", // テスト用の日付時間
     prod: "3.3.1"       // Formally updated prod version
 };
 
