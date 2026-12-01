@@ -1037,15 +1037,62 @@ function toggleCalcDay(dateStr) {
         }
     }
 }
-function copyBackup() {
+async function compressBackupString(str) {
+    if (typeof CompressionStream !== 'undefined') {
+        try {
+            const stream = new Blob([new TextEncoder().encode(str)]).stream().pipeThrough(new CompressionStream('gzip'));
+            const response = new Response(stream);
+            const blob = await response.blob();
+            const buffer = await blob.arrayBuffer();
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            const len = bytes.byteLength;
+            for (let i = 0; i < len; i += 8192) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 8192, len)));
+            }
+            return 'GZ:' + btoa(binary);
+        } catch (e) {
+            console.warn('CompressionStream failed, fallback to plain Base64', e);
+        }
+    }
+    return btoa(unescape(encodeURIComponent(str)));
+}
+
+async function decompressBackupString(code) {
+    const trimmed = code.trim();
+    if (trimmed.startsWith('GZ:') && typeof DecompressionStream !== 'undefined') {
+        const rawB64 = trimmed.slice(3).trim();
+        const binary = atob(rawB64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        const response = new Response(stream);
+        return await response.text();
+    } else {
+        const decoded = atob(trimmed);
+        return decodeURIComponent(escape(decoded));
+    }
+}
+
+async function copyBackup() {
     const h = localStorage.getItem('taxi_v11_hist') || '[]';
     const s = localStorage.getItem('taxi_v11_sets') || '{}';
     const w = localStorage.getItem('taxi_v11_work_states') || '{}';
-    const b = btoa(unescape(encodeURIComponent(JSON.stringify({ h, s, w }))));
+    const rawJson = JSON.stringify({ h, s, w });
     
+    let b = '';
+    try {
+        b = await compressBackupString(rawJson);
+    } catch (e) {
+        b = btoa(unescape(encodeURIComponent(rawJson)));
+    }
+    
+    const countInfo = b.length.toLocaleString() + '文字';
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(b).then(() => {
-            alert('バックアップコードをクリップボードにコピーしました！そのまま貼り付けて復元してください。');
+            alert(`バックアップコード（${countInfo}）をクリップボードにコピーしました！そのまま貼り付けて復元してください。`);
         }).catch(err => {
             prompt('コピーに失敗しました。お手数ですが以下のコードを全選択してコピーしてください：', b);
         });
@@ -1053,12 +1100,13 @@ function copyBackup() {
         prompt('以下のバックアップコードを全選択してコピーしてください：', b);
     }
 }
-function restoreBackup() {
+
+async function restoreBackup() {
     const s = prompt('復元するバックアップコードを貼り付けてください：');
     if (!s) return;
     try {
-        const decoded = atob(s.trim());
-        const parsed = JSON.parse(decodeURIComponent(escape(decoded)));
+        const jsonStr = await decompressBackupString(s);
+        const parsed = JSON.parse(jsonStr);
         
         const histData = typeof parsed.h === 'string' ? JSON.parse(parsed.h) : parsed.h;
         const setsData = typeof parsed.s === 'string' ? JSON.parse(parsed.s) : parsed.s;
@@ -1265,7 +1313,7 @@ function confirmUpdateViewed() {
 }
 
 const APP_VERSION_INFO = {
-    test: "11/20 15:18", // テスト用の日付時間
+    test: "12/01 10:30", // テスト用の日付時間
     prod: "3.3.1"       // Formally updated prod version
 };
 
