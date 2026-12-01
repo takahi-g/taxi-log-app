@@ -1160,35 +1160,19 @@ async function saveBackupFile() {
         const blob = new Blob([b], { type: 'text/plain;charset=utf-8' });
         const sizeKB = Math.max(1, Math.round(blob.size / 1024));
 
-        // モバイル等でファイル共有（Web Share API）が使える場合は共有シートを開く
-        try {
-            const file = new File([blob], fileName, { type: 'text/plain' });
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({
-                    files: [file],
-                    title: 'TAXI Log Pro バックアップ',
-                    text: `バックアップファイル (${sizeKB}KB)`
-                });
-                return;
-            }
-        } catch (shareErr) {
-            // ユーザーが共有メニューをキャンセルした場合は終了
-            if (shareErr && shareErr.name === 'AbortError') {
-                return;
-            }
-            console.warn('Web Share API failed, falling back to download:', shareErr);
-        }
-
-        // PCやWeb Share非対応ブラウザでは通常のダウンロードを実行
+        // 端末のダウンロードフォルダ（iPhoneは「ファイル」のダウンロード）へ直接保存
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = fileName;
+        a.style.display = 'none';
         document.body.appendChild(a);
         a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        alert(`バックアップファイルを保存しました！\nファイル名: ${fileName}\nサイズ: 約 ${sizeKB} KB`);
+        setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }, 1500);
+        alert(`バックアップファイルをダウンロード保存しました！\nファイル名: ${fileName}\nサイズ: 約 ${sizeKB} KB`);
     } catch (e) {
         alert('バックアップファイルの作成に失敗しました。\nエラー詳細: ' + e.message);
     }
@@ -1402,7 +1386,7 @@ function confirmUpdateViewed() {
 }
 
 const APP_VERSION_INFO = {
-    test: "12/01 10:51", // テスト用の日付時間
+    test: "12/01 11:04", // テスト用の日付時間
     prod: "3.3.1"       // Formally updated prod version
 };
 
