@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>TAXI Log Pro</title>
-    <link rel="stylesheet" href="style.css?v=3.3.1">
+    <link rel="stylesheet" href="style.css?v=3.3.2">
     <link rel="apple-touch-icon" href="icon.png">
     <link rel="icon" type="image/png" href="icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,7 +26,7 @@
             </button>
             <div style="text-align: right; min-width: 78px;">
                 <div id="live-clock" class="live-clock" style="font-variant-numeric: tabular-nums;">--:--:--</div>
-                <div class="app-version">Ver: 3.3.1</div>
+                <div class="app-version">Ver: 3.3.2</div>
             </div>
         </div>
     </header>
@@ -376,8 +376,13 @@
                 
                 <div style="display: flex; flex-direction: column; gap: 10px;">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                        <button onclick="copyBackup()" class="btn-secondary" style="padding: 12px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: #FFD700; border: 1px solid var(--border); cursor: pointer;">📋 データをバックアップ</button>
-                        <button onclick="restoreBackup()" class="btn-secondary" style="padding: 12px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: var(--success); border: 1px solid var(--border); cursor: pointer;">📥 データを復元</button>
+                        <button onclick="saveBackupFile()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: #FFD700; border: 1px solid var(--border); cursor: pointer;">💾 ファイルに保存</button>
+                        <button onclick="triggerRestoreBackupFile()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: var(--success); border: 1px solid var(--border); cursor: pointer;">📂 ファイルから復元</button>
+                    </div>
+                    <input type="file" id="backup-file-input" accept=".txt,.json,text/plain,application/json" style="display: none;" onchange="handleRestoreBackupFile(event)">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <button onclick="copyBackup()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: #FFD700; border: 1px solid var(--border); cursor: pointer;">📋 文字コピー保存</button>
+                        <button onclick="restoreBackup()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: var(--success); border: 1px solid var(--border); cursor: pointer;">📥 文字から復元</button>
                     </div>
                     <button onclick="exportCSV()" class="btn-secondary" style="padding: 12px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: #60a5fa; border: 1px solid var(--border); cursor: pointer; width: 100%;">📊 Excel用CSV書き出し</button>
                     <button onclick="clearData()" class="btn-secondary" style="padding: 12px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: var(--danger); border: 1px solid var(--border); cursor: pointer; width: 100%;">🗑 全データ・履歴の消去</button>
@@ -613,6 +618,6 @@
         </nav>
     </footer>
 
-    <script src="app.js?v=3.3.1"></script>
+    <script src="app.js?v=3.3.2"></script>
 </body>
 </html>

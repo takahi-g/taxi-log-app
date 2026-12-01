@@ -1037,15 +1037,97 @@ function toggleCalcDay(dateStr) {
         }
     }
 }
-function copyBackup() {
+async function compressBackupString(str) {
+    if (typeof CompressionStream !== 'undefined') {
+        try {
+            const stream = new Blob([new TextEncoder().encode(str)]).stream().pipeThrough(new CompressionStream('gzip'));
+            const response = new Response(stream);
+            const blob = await response.blob();
+            const buffer = await blob.arrayBuffer();
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            const len = bytes.byteLength;
+            for (let i = 0; i < len; i += 8192) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 8192, len)));
+            }
+            return 'GZ:' + btoa(binary);
+        } catch (e) {
+            console.warn('CompressionStream failed, fallback to plain Base64', e);
+        }
+    }
+    return btoa(unescape(encodeURIComponent(str)));
+}
+
+async function decompressBackupString(code) {
+    const trimmed = code.trim();
+    if (trimmed.startsWith('GZ:') && typeof DecompressionStream !== 'undefined') {
+        const rawB64 = trimmed.slice(3).trim();
+        const binary = atob(rawB64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        const response = new Response(stream);
+        return await response.text();
+    } else {
+        const decoded = atob(trimmed);
+        return decodeURIComponent(escape(decoded));
+    }
+}
+
+async function getBackupPayloadString() {
     const h = localStorage.getItem('taxi_v11_hist') || '[]';
     const s = localStorage.getItem('taxi_v11_sets') || '{}';
     const w = localStorage.getItem('taxi_v11_work_states') || '{}';
-    const b = btoa(unescape(encodeURIComponent(JSON.stringify({ h, s, w }))));
-    
+    const rawJson = JSON.stringify({ h, s, w });
+    try {
+        return await compressBackupString(rawJson);
+    } catch (e) {
+        return btoa(unescape(encodeURIComponent(rawJson)));
+    }
+}
+
+async function applyBackupPayloadString(code) {
+    const trimmed = (code || '').trim();
+    if (!trimmed) throw new Error('バックアップデータが空です');
+
+    let parsed = null;
+    // もし生のJSONファイルだった場合にも対応
+    if (trimmed.startsWith('{')) {
+        parsed = JSON.parse(trimmed);
+    } else {
+        const jsonStr = await decompressBackupString(trimmed);
+        parsed = JSON.parse(jsonStr);
+    }
+
+    const histData = typeof parsed.h === 'string' ? JSON.parse(parsed.h) : parsed.h;
+    const setsData = typeof parsed.s === 'string' ? JSON.parse(parsed.s) : parsed.s;
+    const workData = parsed.w ? (typeof parsed.w === 'string' ? JSON.parse(parsed.w) : parsed.w) : null;
+
+    if (!Array.isArray(histData)) {
+        throw new Error('売上履歴データの形式が正しくありません');
+    }
+
+    DB.save('taxi_v11_hist', histData);
+    if (setsData) {
+        DB.save('taxi_v11_sets', setsData);
+    }
+    if (workData) {
+        DB.save('taxi_v11_work_states', workData);
+    }
+
+    const histCount = histData.length;
+    alert(`データを正常に復元しました！\n(売上履歴: ${histCount}件を取り込みました)`);
+    location.reload();
+}
+
+async function copyBackup() {
+    const b = await getBackupPayloadString();
+    const countInfo = b.length.toLocaleString() + '文字';
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(b).then(() => {
-            alert('バックアップコードをクリップボードにコピーしました！そのまま貼り付けて復元してください。');
+            alert(`バックアップコード（${countInfo}）をクリップボードにコピーしました！そのまま貼り付けて復元してください。`);
         }).catch(err => {
             prompt('コピーに失敗しました。お手数ですが以下のコードを全選択してコピーしてください：', b);
         });
@@ -1053,28 +1135,90 @@ function copyBackup() {
         prompt('以下のバックアップコードを全選択してコピーしてください：', b);
     }
 }
-function restoreBackup() {
+
+async function restoreBackup() {
     const s = prompt('復元するバックアップコードを貼り付けてください：');
     if (!s) return;
     try {
-        const decoded = atob(s.trim());
-        const parsed = JSON.parse(decodeURIComponent(escape(decoded)));
-        
-        const histData = typeof parsed.h === 'string' ? JSON.parse(parsed.h) : parsed.h;
-        const setsData = typeof parsed.s === 'string' ? JSON.parse(parsed.s) : parsed.s;
-        const workData = parsed.w ? (typeof parsed.w === 'string' ? JSON.parse(parsed.w) : parsed.w) : null;
-        
-        DB.save('taxi_v11_hist', histData);
-        DB.save('taxi_v11_sets', setsData);
-        if (workData) {
-            DB.save('taxi_v11_work_states', workData);
-        }
-        
-        const histCount = Array.isArray(histData) ? histData.length : 0;
-        alert(`データを正常に復元しました！\n(売上履歴: ${histCount}件を取り込みました)`);
-        location.reload();
+        await applyBackupPayloadString(s);
     } catch(e) {
         alert('データの復元に失敗しました。正しいコードを入力してください。\nエラー詳細: ' + e.message);
+    }
+}
+
+async function saveBackupFile() {
+    try {
+        const b = await getBackupPayloadString();
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const fileName = `taxi_backup_${y}${m}${d}_${hh}${mm}.txt`;
+
+        const blob = new Blob([b], { type: 'text/plain;charset=utf-8' });
+        const sizeKB = Math.max(1, Math.round(blob.size / 1024));
+
+        // iOS / iPadOS 判定（iPhoneでは共有メニューから「“ファイル”に保存」するのが最短）
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        if (isIOS) {
+            try {
+                const file = new File([blob], fileName, { type: 'text/plain' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'TAXI Log Pro バックアップ'
+                    });
+                    return;
+                }
+            } catch (shareErr) {
+                // ユーザーが共有メニューをキャンセルした場合は終了
+                if (shareErr && shareErr.name === 'AbortError') {
+                    return;
+                }
+                console.warn('iOS Web Share API failed, falling back to download:', shareErr);
+            }
+        }
+
+        // Android / PC では端末のダウンロードフォルダへ直接保存
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }, 1500);
+        alert(`バックアップファイルをダウンロード保存しました！\nファイル名: ${fileName}\nサイズ: 約 ${sizeKB} KB`);
+    } catch (e) {
+        alert('バックアップファイルの作成に失敗しました。\nエラー詳細: ' + e.message);
+    }
+}
+
+function triggerRestoreBackupFile() {
+    const input = document.getElementById('backup-file-input');
+    if (input) {
+        input.value = '';
+        input.click();
+    }
+}
+
+async function handleRestoreBackupFile(event) {
+    const file = event.target && event.target.files ? event.target.files[0] : null;
+    if (!file) return;
+    try {
+        const text = await file.text();
+        await applyBackupPayloadString(text);
+    } catch (e) {
+        alert('ファイルからの復元に失敗しました。正しいバックアップファイルを選択してください。\nエラー詳細: ' + e.message);
+    } finally {
+        if (event.target) event.target.value = '';
     }
 }
 
@@ -1142,15 +1286,22 @@ function closeHelpModal() {
 }
 
 const APP_UPDATE_INFO = {
-    version: "3.3.1",
-    date: "3.3.1 (2026/11/20)",
-    title: "🎉 アップデートのお知らせ (Ver: 3.3.1 - 2026/11/20)",
+    version: "3.3.2",
+    date: "3.3.2 (2026/12/01)",
+    title: "🎉 アップデートのお知らせ (Ver: 3.3.2 - 2026/12/01)",
     silent: true, // ポップアップは表示しない（カードのみに表示）
     details: [
-        "⏱️ 【新機能】残業時間の自動計算（最大21時間）に対応！標準乗務時間（19時間40分）を超えて残業する場合でも、最大21時間（法令・就業規則上限）までリアルタイムに実稼働時間と時給をカウントアップできるようになりました。",
-        "⚙️ 【オン/オフ設定】『設定』タブに『⏱️ 残業時間の自動計算 (最大21時間)』スイッチを追加しました（初期状態はOFFです。従来通り19時間40分でストップしたい場合はOFFのままお使いいただけます）。"
+        "💾 【バックアップの超軽量化】バックアップコードの自動圧縮に対応し、文字数を従来の約10分の1に大幅短縮しました！（※過去に保存した圧縮前のバックアップコードもそのまま復元できます）",
+        "📂 【ファイルでのバックアップ保存・復元】文字のコピー＆貼り付けなしで、バックアップデータをファイルとして直接保存・読み込み復元ができるようになりました！（iPhoneは「ファイル」アプリ、Androidはダウンロードフォルダへ保存してお使いいただけます）"
     ],
     history: [
+        {
+            date: "3.3.1 (2026/11/20)",
+            details: [
+                "⏱️ 【新機能】残業時間の自動計算（最大21時間）に対応！標準乗務時間（19時間40分）を超えて残業する場合でも、最大21時間（法令・就業規則上限）までリアルタイムに実稼働時間と時給をカウントアップできるようになりました。",
+                "⚙️ 【オン/オフ設定】『設定』タブに『⏱️ 残業時間の自動計算 (最大21時間)』スイッチを追加しました（初期状態はOFFです。従来通り19時間40分でストップしたい場合はOFFのままお使いいただけます）。"
+            ]
+        },
         {
             date: "3.3.0 (2026/10/27)",
             details: [
@@ -1265,8 +1416,8 @@ function confirmUpdateViewed() {
 }
 
 const APP_VERSION_INFO = {
-    test: "11/20 15:18", // テスト用の日付時間
-    prod: "3.3.1"       // Formally updated prod version
+    test: "12/01 12:30", // テスト用の日付時間
+    prod: "3.3.2"       // Formally updated prod version
 };
 
 function applyEnvironmentBranding() {
