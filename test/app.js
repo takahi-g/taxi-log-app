@@ -1402,7 +1402,7 @@ function confirmUpdateViewed() {
 }
 
 const APP_VERSION_INFO = {
-    test: "12/01 10:45", // テスト用の日付時間
+    test: "12/01 10:51", // テスト用の日付時間
     prod: "3.3.1"       // Formally updated prod version
 };
 

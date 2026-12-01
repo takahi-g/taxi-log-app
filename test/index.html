@@ -376,13 +376,13 @@
                 
                 <div style="display: flex; flex-direction: column; gap: 10px;">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                        <button onclick="saveBackupFile()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: rgba(255, 215, 0, 0.12); color: #FFD700; border: 1px solid rgba(255, 215, 0, 0.4); cursor: pointer;">💾 ファイルに保存</button>
-                        <button onclick="triggerRestoreBackupFile()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: rgba(16, 185, 129, 0.12); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.4); cursor: pointer;">📂 ファイルから復元</button>
+                        <button onclick="saveBackupFile()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: #FFD700; border: 1px solid var(--border); cursor: pointer;">💾 ファイルに保存</button>
+                        <button onclick="triggerRestoreBackupFile()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: var(--success); border: 1px solid var(--border); cursor: pointer;">📂 ファイルから復元</button>
                     </div>
                     <input type="file" id="backup-file-input" accept=".txt,.json,text/plain,application/json" style="display: none;" onchange="handleRestoreBackupFile(event)">
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                        <button onclick="copyBackup()" class="btn-secondary" style="padding: 10px 8px; font-size: 0.8rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: #FFD700; border: 1px solid var(--border); cursor: pointer;">📋 文字コピー保存</button>
-                        <button onclick="restoreBackup()" class="btn-secondary" style="padding: 10px 8px; font-size: 0.8rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: var(--success); border: 1px solid var(--border); cursor: pointer;">📥 文字から復元</button>
+                        <button onclick="copyBackup()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: #FFD700; border: 1px solid var(--border); cursor: pointer;">📋 文字コピー保存</button>
+                        <button onclick="restoreBackup()" class="btn-secondary" style="padding: 12px 8px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: var(--success); border: 1px solid var(--border); cursor: pointer;">📥 文字から復元</button>
                     </div>
                     <button onclick="exportCSV()" class="btn-secondary" style="padding: 12px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: #60a5fa; border: 1px solid var(--border); cursor: pointer; width: 100%;">📊 Excel用CSV書き出し</button>
                     <button onclick="clearData()" class="btn-secondary" style="padding: 12px; font-size: 0.85rem; border-radius: 10px; font-weight: bold; background: #1c1c1e; color: var(--danger); border: 1px solid var(--border); cursor: pointer; width: 100%;">🗑 全データ・履歴の消去</button>
@@ -618,6 +618,6 @@
         </nav>
     </footer>
 
-    <script src="app.js?v=20261201_1045"></script>
+    <script src="app.js?v=20261201_1051"></script>
 </body>
 </html>
